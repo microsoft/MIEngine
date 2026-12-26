@@ -690,7 +690,7 @@ namespace Microsoft.MIDebugEngine
             {
                 commands.AddRange(_launchOptions.CustomLaunchSetupCommands);
 
-                SetTargetArch(_launchOptions.TargetArchitecture);
+                SetTargetArch(DefaultArch());
             }
             else
             {
