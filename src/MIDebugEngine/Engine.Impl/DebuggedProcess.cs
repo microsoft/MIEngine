@@ -688,6 +688,8 @@ namespace Microsoft.MIDebugEngine
             // and Linux attach scenarios.
             if (_launchOptions.CustomLaunchSetupCommands != null)
             {
+                // Sent first so that a limit set by the custom commands still wins.
+                this.AddHardwareBreakpointLimitCommand(commands);
                 commands.AddRange(_launchOptions.CustomLaunchSetupCommands);
 
                 SetTargetArch(_launchOptions.TargetArchitecture);
@@ -838,9 +840,7 @@ namespace Microsoft.MIDebugEngine
                         {
                             string remoteMode = localLaunchOptions.UseExtendedRemote ? "extended-remote" : "remote";
                             commands.Add(new LaunchCommand($"-target-select {remoteMode} {destination}", string.Format(CultureInfo.CurrentCulture, ResourceStrings.ConnectingMessage, destination)));
-                            if (localLaunchOptions.RequireHardwareBreakpoints && localLaunchOptions.HardwareBreakpointLimit > 0) {
-                                commands.Add(new LaunchCommand(string.Format(CultureInfo.InvariantCulture, "-interpreter-exec console \"set remote hardware-breakpoint-limit {0}\"", localLaunchOptions.HardwareBreakpointLimit.ToString(CultureInfo.InvariantCulture))));
-                            }
+                            this.AddHardwareBreakpointLimitCommand(commands);
                         }
 
                     }
@@ -1054,6 +1054,14 @@ namespace Microsoft.MIDebugEngine
             {
                 // schedule a command to fetch the the debuggers actual target achitecture 
                 commands.Add(new LaunchCommand(cmd, ignoreFailures: true, successHandler: successHandler));
+            }
+        }
+
+        private void AddHardwareBreakpointLimitCommand(IList<LaunchCommand> commands)
+        {
+            if (_launchOptions.RequireHardwareBreakpoints && _launchOptions.HardwareBreakpointLimit > 0)
+            {
+                commands.Add(new LaunchCommand(string.Format(CultureInfo.InvariantCulture, "-interpreter-exec console \"set remote hardware-breakpoint-limit {0}\"", _launchOptions.HardwareBreakpointLimit.ToString(CultureInfo.InvariantCulture))));
             }
         }
 
