@@ -167,7 +167,12 @@ namespace Microsoft.MIDebugEngine
         /// <param name="address">target address</param>
         /// <param name="nInstructions">number of instructions</param>
         /// <returns> address - n on failure, else the address of an instruction n back from the target address</returns>
-        public async Task<ulong> SeekBack(ulong address, int nInstructions)
+        public Task<ulong> SeekBack(ulong address, int nInstructions)
+        {
+            return SeekBack(address, nInstructions, _process.MaxInstructionSize);
+        }
+
+        private async Task<ulong> SeekBack(ulong address, int nInstructions, uint instructionSize)
         {
             ICollection<DisasmInstruction> ret = null;
             ulong defaultAddr = address >= (ulong)nInstructions ? address - (ulong)nInstructions : 0;
@@ -181,7 +186,7 @@ namespace Microsoft.MIDebugEngine
             }
             ulong endAddress;
             ulong startAddress;
-            var range = await _process.FindValidMemoryRange(address, (uint)(_process.MaxInstructionSize * (nInstructions+1)), (int)(_process.MaxInstructionSize * -nInstructions));
+            var range = await _process.FindValidMemoryRange(address, (uint)(instructionSize * (nInstructions+1)), (int)(instructionSize * -nInstructions));
             startAddress = range.Item1;
             endAddress = range.Item2;
             if (endAddress - startAddress == 0 || address < startAddress) // bad address range, no instructions
@@ -207,6 +212,12 @@ namespace Microsoft.MIDebugEngine
                 ret = UpdateCache(address, -nInstructions, instructions);
                 if (ret == null)
                 {
+                    // Fewer than nInstructions fit when they are longer than MaxInstructionSize (an approximate
+                    // targetArchitecture): widen a window that readable memory did not cut short.
+                    if (instructionSize < 4 * _process.MaxInstructionSize && startAddress == address - instructionSize * (ulong)nInstructions)
+                    {
+                        return await SeekBack(address, nInstructions, instructionSize * 2);
+                    }
                     return defaultAddr;
                 }
             }
