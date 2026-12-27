@@ -587,7 +587,14 @@ namespace MICore
         {
             return (_launchOptions is LocalLaunchOptions localLaunchOptions &&
                 (!IsNullOrWhiteSpace(localLaunchOptions.MIDebuggerServerAddress) ||
-                 !IsNullOrWhiteSpace(localLaunchOptions.DebugServer)));
+                 !IsNullOrWhiteSpace(localLaunchOptions.DebugServer) ||
+                 (localLaunchOptions.CustomLaunchSetupCommands?.Any(IsRemoteTargetCommand) ?? false)));
+        }
+
+        // A custom launch command that connects to a remote target, e.g. '-target-select remote host:port'.
+        private static bool IsRemoteTargetCommand(LaunchCommand command)
+        {
+            return Regex.IsMatch(command.CommandText, @"^(-target-select|target)\s+(extended-)?remote\s");
         }
 
         internal bool IsLocalGdbTarget()
