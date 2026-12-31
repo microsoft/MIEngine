@@ -369,13 +369,20 @@ namespace Microsoft.MIDebugEngine
                     }
                 }
 
+                PendingBreakpoint deletedDuringBind = null;
                 lock (_boundBreakpoints)
                 {
                     if (bindResult.PendingBreakpoint != null)
                     {
                         _bp = bindResult.PendingBreakpoint;    // an MI breakpoint object exists: TODO: lock?
                     }
-                    if (bindResult.BoundBreakpoints == null || bindResult.BoundBreakpoints.Count == 0)
+                    // Delete() ran while the bind was in flight and found no MI breakpoint to remove.
+                    if (_deleted && !_pendingDelete && _bp != null)
+                    {
+                        deletedDuringBind = _bp;
+                        _bp = null;
+                    }
+                    else if (bindResult.BoundBreakpoints == null || bindResult.BoundBreakpoints.Count == 0)
                     {
                         this.SetError(new AD7ErrorBreakpoint(this, bindResult.ErrorMessage), true);
                     }
@@ -387,6 +394,11 @@ namespace Microsoft.MIDebugEngine
                             AddBoundBreakpoint(bp);
                         }
                     }
+                }
+                if (deletedDuringBind != null)
+                {
+                    await deletedDuringBind.DeleteAsync(_engine.DebuggedProcess);
+                    return;
                 }
 
                 // Set ignore count via -break-after if a pass count is configured
