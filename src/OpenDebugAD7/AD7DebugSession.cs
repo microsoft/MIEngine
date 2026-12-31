@@ -2782,7 +2782,7 @@ namespace OpenDebugAD7
                         eb.CheckHR(hr);
 
                         hr = pendingBp.Bind();
-                        if (hr == HRConstants.S_OK)
+                        if (hr >= HRConstants.S_OK)
                         {
                             newBreakpoints[b.DataId] = pendingBp;
                         }
@@ -2980,13 +2980,15 @@ namespace OpenDebugAD7
                         hr = pendingBp.Bind();
                     }
 
-                    if (hr == HRConstants.S_OK)
+                    // S_FALSE: the bind is still running and ends in a bound or error event. Keep the breakpoint, as
+                    // setBreakpoints does, so that a later request that drops it deletes it in the debugger.
+                    if (hr >= HRConstants.S_OK && pendingBp != null)
                     {
                         newBreakpoints[b.Name] = pendingBp;
                         response.Breakpoints.Add(new Breakpoint()
                         {
                             Id = (int)pBPRequest.Id,
-                            Verified = true,
+                            Verified = hr == HRConstants.S_OK,
                             Line = 0
                         }); // success
                     }
